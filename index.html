@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yaounde Land Cover Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+ body{margin:0;font-family:Segoe UI,Arial,sans-serif;display:flex;height:100vh}
+ #map{flex:2} #side{flex:1;min-width:300px;padding:16px;overflow:auto;background:#f7f7f7}
+ .kpi{display:inline-block;background:#fff;border-radius:8px;padding:10px 14px;margin:4px;box-shadow:0 1px 3px #0002}
+ .kpi b{font-size:22px;display:block} h2{margin:4px 0} small{color:#666}
+ .lg span{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:middle;border:1px solid #0004}
+ @media(max-width:800px){body{flex-direction:column}#map{height:60vh}}
+</style></head><body>
+<div id="map"></div>
+<div id="side">
+ <h2>Yaounde, Cameroon: Land Cover</h2>
+ <small>Sentinel-2 L2A, 5 January 2026 &middot; Random Forest with Area of Applicability (Meyer &amp; Pebesma 2021)</small><br><br>
+ <div class="kpi"><b>187 km&sup2;</b>mapped</div>
+ <div class="kpi"><b>97%</b>inside AOA</div>
+ <div class="kpi"><b>59%</b>built-up / bare</div>
+ <div class="kpi"><b>20%</b>tree cover</div>
+ <h3>Legend</h3>
+ <div class="lg"><span style="background:#1a6b1a"></span>Tree<br><span style="background:#a6d96a"></span>Low vegetation<br>
+ <span style="background:#d7191c"></span>Built-up / bare<br><span style="background:#2b83ba"></span>Water<br>
+ <span style="background:#ff69b4"></span>Outside AOA (prediction not reliable)</div>
+ <h3>Area by class (km&sup2;)</h3><canvas id="bar"></canvas>
+ <h3>Layer opacity</h3><input type="range" min="0" max="100" value="80" id="op" style="width:100%">
+ <h3>About</h3>
+ <small>Training labels sampled from ESA WorldCover 2021 in the western third of the scene; spatial cross-validation;
+ AOA shows where the model is applicable. Demonstration product, not validated with field data.<br><br>
+ Data: Copernicus Sentinel-2 (ESA) via AWS Earth Search (Element 84); ESA WorldCover 10 m 2021 v200
+ (Zanaga et al. 2022). Built with GDAL, Python, Leaflet and Chart.js.</small>
+</div>
+<script>
+const LAYERS = {"truecolor": {"file": "truecolor.png", "bounds": [[3.799605839557494, 11.449630478188656], [3.9204301513415403, 11.580373203626616]], "label": "True colour (Sentinel-2)"}, "ndvi": {"file": "ndvi.png", "bounds": [[3.799605839557494, 11.449630478188656], [3.9204301513415403, 11.580373203626616]], "label": "NDVI"}, "rf": {"file": "rf.png", "bounds": [[3.799696202378967, 11.4496307333071], [3.9204301513415403, 11.580373247120193]], "label": "Random Forest land cover"}, "aoa": {"file": "aoa.png", "bounds": [[3.799696202378967, 11.4496307333071], [3.9204301513415403, 11.580373247120193]], "label": "Outside AOA (pink)"}, "worldcover": {"file": "worldcover.png", "bounds": [[3.799605839557494, 11.449630478188656], [3.9204301513415403, 11.580373203626616]], "label": "ESA WorldCover 2021"}};
+const map = L.map('map');
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  {attribution:'Imagery &copy; Esri'}).addTo(map);
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'&copy; OpenStreetMap contributors'});
+const ov = {};
+for (const k in LAYERS) ov[LAYERS[k].label] = L.imageOverlay(LAYERS[k].file, LAYERS[k].bounds, {opacity:0.8});
+ov["Random Forest land cover"].addTo(map);
+L.control.layers({"Satellite (Esri)":sat, "OpenStreetMap":osm}, ov, {collapsed:false}).addTo(map);
+L.control.scale().addTo(map);
+map.fitBounds(LAYERS.rf.bounds);
+document.getElementById('op').oninput = e => { for (const k in ov) ov[k].setOpacity(e.target.value/100); };
+new Chart(document.getElementById('bar'), {type:'bar', data:{labels:["Tree", "Low vegetation", "Built-up / bare", "Water"], datasets:[
+  {label:'All pixels', data:[36.95, 39.86, 109.98, 0.26], backgroundColor:['#1a6b1a','#a6d96a','#d7191c','#2b83ba']},
+  {label:'Inside AOA', data:[36.35, 38.96, 105.7, 0.16], backgroundColor:'#999'}]}});
+</script></body></html>
